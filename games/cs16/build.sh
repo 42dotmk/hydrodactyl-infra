@@ -64,6 +64,10 @@ f=$(fetch amxx-cstrike); tar -xzf "$f" -C "$OUT"
 f=$(fetch reapi); unzip_to "$f" "$OUT"
 f=$(fetch reunion); unzip_to "$f" "$WORK/reunion"
 install -D -m 755 "$WORK/reunion/bin/Linux/reunion_mm_i386.so" "$OUT/addons/reunion/reunion_mm_i386.so"
+# ReSemiclip: teammates walk through each other (config.ini "team = 3"); enemies still collide
+f=$(fetch resemiclip); unzip_to "$f" "$WORK/resemiclip"
+install -D -m 755 "$WORK/resemiclip/addons/resemiclip/resemiclip_mm_i386.so" "$OUT/addons/resemiclip/resemiclip_mm_i386.so"
+install -m 644 "$WORK/resemiclip/addons/resemiclip/config.ini" "$OUT/addons/resemiclip/config.ini"
 if [ "${BOTS:-0}" = 1 ]; then f=$(fetch yapb); tar -xJf "$f" -C "$OUT"; fi
 
 # --- mode plugins (sources -> scripting/, assets -> their game paths) -----------
@@ -99,6 +103,18 @@ case $MODE in
         setcfg "$OUT/addons/amxmodx/configs/zombieplague.cfg" zp_thunder_time 90
         ;;
 esac
+# Kill announcer (plugins/lan_announcer.sma) for modes that list it in PLUGINS: the plugin plus exactly
+# the sounds it names between SOUNDS-BEGIN/END, converted to 22 kHz mono 16-bit wav for "spk".
+if [[ " ${PLUGINS:-} " == *" lan_announcer.amxx "* ]]; then
+    cp "$HERE/plugins/lan_announcer.sma" "$SCRIPTING/"
+    f=$(fetch src-quakesounds); mkdir -p "$WORK/qs"; tar -xzf "$f" -C "$WORK/qs" --strip-components=1
+    SOUNDS=$(sed -n '/SOUNDS-BEGIN/,/SOUNDS-END/p' "$HERE/plugins/lan_announcer.sma" | grep -o '"[a-z]*"' | tr -d '"' | tr '\n' ' ')
+    mkdir -p "$OUT/sound/quake"
+    docker run --rm -v "$WORK/qs/sound/quake/standard:/in:ro" -v "$OUT/sound/quake:/out" -e SOUNDS="$SOUNDS" "$UNPACK_IMAGE" sh -c \
+        'apk add -q --no-cache ffmpeg >/dev/null && for n in $SOUNDS; do f=$(ls /in/$n.* | head -1) && ffmpeg -loglevel error -y -i "$f" -ac 1 -ar 22050 -c:a pcm_s16le /out/$n.wav || exit 1; done'
+    for n in $SOUNDS; do [ -s "$OUT/sound/quake/$n.wav" ] || { echo "announcer sound $n.wav missing" >&2; exit 1; }; done
+    log "announcer: $(echo $SOUNDS | wc -w) sounds"
+fi
 for plugin in ${PLUGINS:-}; do
     sma=${plugin%.amxx}.sma
     log "compiling $sma"
@@ -140,6 +156,7 @@ for p in "${PRESERVE[@]}"; do [ -f "$CS/$p" ] && rm -f "$OUT/$p"; done
 sed -i -E 's|^gamedll_linux .*|gamedll_linux "addons/metamod/metamod_i386.so"|' "$CS/liblist.gam"
 {
     echo "linux addons/reunion/reunion_mm_i386.so"
+    echo "linux addons/resemiclip/resemiclip_mm_i386.so"
     echo "linux addons/amxmodx/dlls/amxmodx_mm_i386.so"
     [ "${BOTS:-0}" = 1 ] && echo "linux addons/yapb/bin/yapb.so"
 } >"$CS/addons/metamod/plugins.ini"
