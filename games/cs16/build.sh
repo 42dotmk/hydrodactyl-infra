@@ -197,6 +197,8 @@ mv "$MAPS_INI.new" "$MAPS_INI"
 CFG=$CS/server.cfg
 setcfg "$CFG" hostname "\"$HOSTNAME\""
 setcfg "$CFG" sv_lan 1
+# Minutes per map (server.cfg runs after ReGameDLL's game.cfg, so this wins); a mode env can override.
+setcfg "$CFG" mp_timelimit "${TIMELIMIT:-10}"
 # ...and in autoexec.cfg, which runs before the engine starts its Steam session: server.cfg comes too
 # late, so the server came up VAC-secure, validated Steam clients' tickets with Steam and kicked them a
 # minute or two in with "Unable to connect to Steam". With sv_lan 1 at startup there is no Steam logon.
