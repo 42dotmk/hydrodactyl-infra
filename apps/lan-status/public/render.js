@@ -58,3 +58,24 @@ export function savedText(savedAt) {
     const hhmm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
     return `saved at map change, ${hhmm}`;
 }
+
+// --- Downloads tab (game zips served by Caddy on the gateway from /srv/lan-downloads; the list is
+// Caddy's own JSON directory listing of /downloads/, so a zip dropped there shows up here) ---
+
+/** Binary units, labelled the way Windows Explorer labels them. */
+export function sizeText(bytes) {
+    const gb = bytes / 1024 ** 3;
+    return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
+}
+
+export function downloadsList(listing) {
+    if (!Array.isArray(listing)) return [];
+    return listing
+        .filter((f) => f && typeof f.name === "string" && Number.isFinite(f.size) && !f.is_dir && !f.name.startsWith("."))
+        .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }))
+        .map((f) => ({
+            name: f.name.replace(/\.zip$/i, ""),
+            size: sizeText(f.size),
+            href: `/downloads/${encodeURIComponent(f.name)}`,
+        }));
+}

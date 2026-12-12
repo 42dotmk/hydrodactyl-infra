@@ -250,6 +250,10 @@ h1 {
 .serverlist tbody tr:hover .player { color: var(--highlight); }
 .serverlist tbody tr.group:hover, .serverlist tbody tr.empty:hover { background: var(--row); }
 
+/* the downloads: same list box, one game per row with a VGUI button to fetch it */
+.downloadlist td { vertical-align: middle; }
+.downloadlist .get { width: 1%; text-align: right; padding-top: 4px; padding-bottom: 4px; }
+
 .footbar {
     display: flex;
     flex-wrap: wrap;
@@ -324,4 +328,7 @@ button:disabled { color: var(--muted); cursor: progress; }
     .statslist .score { grid-area: score; }
     .statslist .kills, .statslist .deaths, .statslist .kd, .statslist .hs { display: none; }
     .statslist .detail { display: block; grid-area: detail; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+    .downloadlist tbody tr { grid-template-columns: 1fr auto; grid-template-areas: "server get" "players get"; align-items: center; }
+    .downloadlist .num { grid-area: players; text-align: left; color: var(--muted); }
+    .downloadlist .get { grid-area: get; width: auto; padding: 0; }
 }

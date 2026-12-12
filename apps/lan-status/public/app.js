@@ -1,6 +1,6 @@
 // Renders /api/status into the server list. Every value goes in through textContent: server-reported
 // strings (map names, hostnames) are never interpreted as HTML.
-import { REFRESH_MS, statusText, playersText, freshness, summaryText, updatedText, kdText, hsText, savedText } from "/render.js";
+import { REFRESH_MS, statusText, playersText, freshness, summaryText, updatedText, kdText, hsText, savedText, downloadsList } from "/render.js";
 
 const FIRST_POLL_RETRY_MS = 3000; // right after a deploy, the first poll lands within ~3 s
 let snapshot = { updatedAt: null, summary: { online: 0, total: 0, players: 0 }, servers: [] };
@@ -145,10 +145,41 @@ async function refreshStats() {
     }
 }
 
-// --- Tabs: LAN (the server list), Map (squaremap, framed from /map/) and Stats. The map and the stats
-// are only requested once their tab is open, so visitors who never look cost the servers nothing.
+// --- Downloads tab: the game zips, listed from Caddy's JSON listing of /downloads/ (not this app) ---
+const DOWNLOADS_HINT = "Portable builds: unzip and play, nothing to install.";
+
+function downloadRow(d) {
+    const tr = document.createElement("tr");
+    tr.setAttribute("role", "row");
+    const get = cell("get");
+    const link = document.createElement("a");
+    link.className = "button";
+    link.href = d.href;
+    link.download = "";
+    link.textContent = "Download";
+    link.setAttribute("aria-label", `Download ${d.name}, ${d.size}`);
+    get.append(link);
+    tr.append(cell("server", d.name), cell("num", d.size), get);
+    return tr;
+}
+
+async function refreshDownloads() {
+    const hint = document.getElementById("downloads-hint");
+    try {
+        const res = await fetch("/downloads/", { cache: "no-store", headers: { Accept: "application/json" } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const list = downloadsList(await res.json());
+        document.getElementById("downloads").replaceChildren(...list.map(downloadRow));
+        hint.textContent = list.length ? DOWNLOADS_HINT : "Nothing to download yet.";
+    } catch {
+        hint.textContent = "Downloads unavailable right now.";
+    }
+}
+
+// --- Tabs: LAN (the server list), Map (squaremap, framed from /map/), Stats and Downloads. The map, the
+// stats and the downloads are only requested once their tab is open, so visitors who never look cost the servers nothing.
 const tabs = [...document.querySelectorAll('[role="tab"]')];
-const HASHES = { "#map": "tab-map", "#stats": "tab-stats" };
+const HASHES = { "#map": "tab-map", "#stats": "tab-stats", "#downloads": "tab-downloads" };
 
 function openMap() {
     const frame = document.getElementById("mapframe");
@@ -167,6 +198,7 @@ function selectTab(tab, { focus = false } = {}) {
         document.getElementById(t.getAttribute("aria-controls")).hidden = !selected;
     }
     if (tab.id === "tab-map") openMap();
+    if (tab.id === "tab-downloads") refreshDownloads();
     clearInterval(statsTimer);
     if (tab.id === "tab-stats") {
         refreshStats();

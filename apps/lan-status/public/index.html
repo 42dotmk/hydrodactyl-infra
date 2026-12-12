@@ -20,7 +20,8 @@ STORY: visitor sees what is up, how full it is and which map, then walks in and 
 FIRST VIEWPORT: clan-site title bar "42.mk LAN", status bar (N of M online, players, updated), then the
 full-width server list under the LAN tab (lamp, server, map, players, join address) with Refresh; the Map
 tab swaps the list for the Minecraft world map (squaremap, loaded on first open), the Stats tab for the
-all-time CS leaderboards, one group per server. The buttons row closes the page.
+all-time CS leaderboards, one group per server, the Downloads tab for the game zips (served by
+Caddy from /srv/lan-downloads on the gateway). The buttons row closes the page.
 FORM: pinned by the user (old-school LAN party web: server browser + clan site); roll seed 924c0c6f.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
 -->
@@ -38,6 +39,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
             <button type="button" class="tab" role="tab" id="tab-lan" aria-selected="true" aria-controls="panel-lan">LAN</button>
             <button type="button" class="tab" role="tab" id="tab-map" aria-selected="false" aria-controls="panel-map" tabindex="-1">Map</button>
             <button type="button" class="tab" role="tab" id="tab-stats" aria-selected="false" aria-controls="panel-stats" tabindex="-1">Stats</button>
+            <button type="button" class="tab" role="tab" id="tab-downloads" aria-selected="false" aria-controls="panel-downloads" tabindex="-1">Downloads</button>
         </div>
 
         <div id="panel-lan" role="tabpanel" aria-labelledby="tab-lan">
@@ -90,6 +92,24 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
             <div class="footbar">
                 <p class="hint" id="stats-hint">All-time, ranked like /top15 in game: kills − deaths − team kills.</p>
                 <button type="button" id="stats-refresh">Refresh</button>
+            </div>
+        </div>
+
+        <div id="panel-downloads" role="tabpanel" aria-labelledby="tab-downloads" hidden>
+            <div class="listbox">
+                <table class="serverlist downloadlist" role="table" aria-label="Game downloads">
+                    <thead>
+                        <tr role="row">
+                            <th scope="col" role="columnheader">Game</th>
+                            <th scope="col" role="columnheader" class="num">Size</th>
+                            <th scope="col" role="columnheader"><span class="sr">Download</span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="downloads"></tbody>
+                </table>
+            </div>
+            <div class="footbar">
+                <p class="hint" id="downloads-hint">Portable builds: unzip and play, nothing to install.</p>
             </div>
         </div>
     </div>

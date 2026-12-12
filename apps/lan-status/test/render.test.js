@@ -47,3 +47,31 @@ test("the age of the data stays visible when it is stale or the service is unrea
 test("a single bot is not plural", () => {
     assert.equal(playersText({ online: true, players: 0, maxPlayers: 20, bots: 1 }), "0/20 + 1 bot");
 });
+
+import { sizeText, downloadsList } from "../public/render.js";
+
+test("sizes read like Windows Explorer: whole MB under a gigabyte, one decimal above", () => {
+    assert.equal(sizeText(403396830), "385 MB");
+    assert.equal(sizeText(2655910214), "2.5 GB");
+    assert.equal(sizeText(1073741824), "1.0 GB");
+    assert.equal(sizeText(512 * 1024), "1 MB");
+});
+
+test("the downloads list keeps plain files from Caddy's listing, sorted, with a safe link", () => {
+    const listing = [
+        { name: "Worms Armageddon Portable.zip", size: 562011116, is_dir: false },
+        { name: "maps", size: 4096, is_dir: true },
+        { name: ".partial.zip", size: 1, is_dir: false },
+        { name: "counter-Strike #1.6.zip", size: 403396830, is_dir: false },
+    ];
+    assert.deepEqual(downloadsList(listing), [
+        { name: "counter-Strike #1.6", size: "385 MB", href: "/downloads/counter-Strike%20%231.6.zip" },
+        { name: "Worms Armageddon Portable", size: "536 MB", href: "/downloads/Worms%20Armageddon%20Portable.zip" },
+    ]);
+});
+
+test("a listing that is not a list of files yields no downloads", () => {
+    assert.deepEqual(downloadsList(null), []);
+    assert.deepEqual(downloadsList({ error: "x" }), []);
+    assert.deepEqual(downloadsList([{ name: 3 }, { size: 1 }]), []);
+});
