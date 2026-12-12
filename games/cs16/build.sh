@@ -7,7 +7,8 @@
 #
 # Safe while the server runs: files are replaced as new inodes, the restart picks them up.
 # Never overwritten once present: reunion.cfg (salt) and amxmodx/configs/users.ini, except that the
-# admin's password is set to the shared one from deploy.sh (ADMIN_PASSWORD_FILE) when given.
+# admin's password is set to the shared one from deploy.sh (ADMIN_PASSWORD_FILE) when given, and the
+# extra admins from ADMINS_FILE are added or have their password updated.
 set -euo pipefail
 
 MODE=${1:?usage: build.sh <mode>}
@@ -156,11 +157,24 @@ sed -i -E 's/^(cid_NoSteam4[78][[:space:]]*=).*/\1 3/' "$CS/reunion.cfg"
 USERS=$CS/addons/amxmodx/configs/users.ini
 ADMIN_PASSWORD=$( [ -s "${ADMIN_PASSWORD_FILE:-}" ] && tr -d '\r\n' <"$ADMIN_PASSWORD_FILE" || true)
 case $ADMIN_PASSWORD in *[\"\\\|\&]*) echo "admin password must not contain \" \\ | or &" >&2; exit 1 ;; esac
+ADMIN_FLAGS=abcdefghijklmnopqrstu   # everything except "v" (reserved for the server's own loopback entry)
 if ! grep -q "^\"$ADMIN_NAME\"" "$USERS"; then
-    printf '"%s" "%s" "abcdefghijklmnopqrstu" "a"\n' "$ADMIN_NAME" "${ADMIN_PASSWORD:-$(openssl rand -hex 8)}" >>"$USERS"
+    printf '"%s" "%s" "%s" "a"\n' "$ADMIN_NAME" "${ADMIN_PASSWORD:-$(openssl rand -hex 8)}" "$ADMIN_FLAGS" >>"$USERS"
     log "created admin '$ADMIN_NAME' - password is in cstrike/addons/amxmodx/configs/users.ini (panel file manager)"
 elif [ -n "$ADMIN_PASSWORD" ]; then
     sed -i -E "s|^(\"$ADMIN_NAME\" )\"[^\"]*\"|\\1\"$ADMIN_PASSWORD\"|" "$USERS"
+fi
+# Extra admins, same rights (ADMINS_FILE from deploy.sh: .secrets/cs16-admins, one "name password" per
+# line, # comments). Players: name <name> + setinfo _pw "<password>". Taking a line out does not remove
+# the admin: delete it from users.ini too (panel file manager).
+if [ -s "${ADMINS_FILE:-}" ]; then
+    while read -r name pw _ || [ -n "${name:-}" ]; do
+        case $name in ''|\#*) continue ;; esac
+        [[ $name =~ ^[A-Za-z0-9_-]+$ ]] || { echo "admin name '$name': only letters, digits, _ and -" >&2; exit 1; }
+        [[ -n ${pw:-} && $pw != *[\"\\\|\&]* ]] || { echo "admin '$name': missing password, or it has \" \\ | or &" >&2; exit 1; }
+        if grep -q "^\"$name\"" "$USERS"; then sed -i -E "s|^(\"$name\" )\"[^\"]*\"|\\1\"$pw\"|" "$USERS"
+        else printf '"%s" "%s" "%s" "a"\n' "$name" "$pw" "$ADMIN_FLAGS" >>"$USERS"; log "added admin '$name'"; fi
+    done <"$ADMINS_FILE"
 fi
 for plugin in ${PLUGINS:-}; do grep -qx "$plugin" "$CS/addons/amxmodx/configs/plugins.ini" || echo "$plugin" >>"$CS/addons/amxmodx/configs/plugins.ini"; done
 

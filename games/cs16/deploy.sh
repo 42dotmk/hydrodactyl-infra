@@ -5,7 +5,8 @@
 #        bash games/cs16/deploy.sh fastdl                   (mise run cs16:fastdl)
 #        bash games/cs16/deploy.sh reset-stats <mode|all>   (mise run cs16:reset-stats <mode|all>)
 # The AMXX admin password shared by all CS servers (players: setinfo _pw "<password>") is read from
-# .secrets/cs16-admin-password next to mise.toml, if that file exists; never commit it.
+# .secrets/cs16-admin-password next to mise.toml, and extra admins ("name password" per line) from
+# .secrets/cs16-admins, if those files exist; never commit them.
 set -euo pipefail
 MODE=${1:?usage: mise run cs16:deploy <mode>}
 [[ $MODE =~ ^[a-z0-9-]+$ && ${2:-all} =~ ^[a-z0-9]+$ ]] || { echo "invalid arguments" >&2; exit 1; }
@@ -21,11 +22,11 @@ case $MODE in
     stats) RUN="bash $REMOTE/stats/install.sh" ;;
     fastdl) RUN="bash $REMOTE/fastdl/install.sh" ;;
     reset-stats) RUN="bash $REMOTE/stats/reset.sh ${2:?usage: mise run cs16:reset-stats <mode|all>}" ;;
-    *) RUN="ADMIN_PASSWORD_FILE=$REMOTE/cs16-admin-password bash $REMOTE/build.sh $MODE" ;;
+    *) RUN="ADMIN_PASSWORD_FILE=$REMOTE/cs16-admin-password ADMINS_FILE=$REMOTE/cs16-admins bash $REMOTE/build.sh $MODE" ;;
 esac
 
 SECRETS=$HERE/../../.secrets
 PW_FILE=()
-[ -s "$SECRETS/cs16-admin-password" ] && PW_FILE=(-C "$SECRETS" cs16-admin-password)
+for f in cs16-admin-password cs16-admins; do [ -s "$SECRETS/$f" ] && PW_FILE+=(-C "$SECRETS" "$f"); done
 tar -C "$HERE" -czf - . "${PW_FILE[@]}" | "${SSH[@]}" "mkdir -p -m 700 $REMOTE && tar -xzf - -C $REMOTE"
 "${SSH[@]}" "sudo $RUN; rc=\$?; rm -rf $REMOTE; exit \$rc"
