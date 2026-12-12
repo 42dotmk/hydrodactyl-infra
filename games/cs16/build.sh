@@ -189,6 +189,10 @@ printf '%s\n' ${MAPS:-} >"$CS/mapcycle.txt"
 CFG=$CS/server.cfg
 setcfg "$CFG" hostname "\"$HOSTNAME\""
 setcfg "$CFG" sv_lan 1
+# ...and in autoexec.cfg, which runs before the engine starts its Steam session: server.cfg comes too
+# late, so the server came up VAC-secure, validated Steam clients' tickets with Steam and kicked them a
+# minute or two in with "Unable to connect to Steam". With sv_lan 1 at startup there is no Steam logon.
+setcfg "$CS/autoexec.cfg" sv_lan 1
 setcfg "$CFG" mapcyclefile '"mapcycle.txt"'
 # HTTP fast download (games/cs16/fastdl, mise run cs16:fastdl): clients fetch custom maps, models and
 # sounds at LAN speed instead of through the game connection; files it lacks still come the slow way.
