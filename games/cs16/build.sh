@@ -214,18 +214,23 @@ mv "$MAPS_INI.new" "$MAPS_INI"
 CFG=$CS/server.cfg
 setcfg "$CFG" hostname "\"$HOSTNAME\""
 setcfg "$CFG" sv_lan 1
-# Minutes per map (server.cfg runs after ReGameDLL's game.cfg, so this wins); a mode env can override.
-setcfg "$CFG" mp_timelimit "${TIMELIMIT:-10}"
+# server.cfg only runs when the server starts; ReGameDLL's game.cfg runs again on every map change and
+# puts its own defaults back (mp_timelimit 20, mp_randomspawn 0). Game rules therefore go in both.
+setrule() { setcfg "$CFG" "$1" "$2"; setcfg "$CS/game.cfg" "$1" "$2"; }
+# Minutes per map; a mode env can override. GunGame sets its own each map via gg_map_setup.
+setrule mp_timelimit "${TIMELIMIT:-10}"
+[ ! -f "$CS/addons/amxmodx/configs/gungame.cfg" ] || \
+    sed -i -E "s/mp_timelimit [0-9]+/mp_timelimit ${TIMELIMIT:-10}/" "$CS/addons/amxmodx/configs/gungame.cfg"
 # Random spawns (RANDOMSPAWN=1 in the mode env): ReGameDLL builds spawn points from maps/<map>.nav, which
 # it only loads with its bot support on. bot_enable is read at startup from game_init.cfg (restart to
 # apply); bot_quota 0 keeps the bots themselves away. Maps without a .nav use the normal team spawns.
 if [ "${RANDOMSPAWN:-0}" = 1 ]; then
     setcfg "$CS/game_init.cfg" bot_enable 1
-    setcfg "$CFG" mp_randomspawn 1
-    setcfg "$CFG" bot_quota 0
+    setrule mp_randomspawn 1
+    setrule bot_quota 0
 else
     [ ! -f "$CS/game_init.cfg" ] || sed -i -E '/^[[:space:]]*bot_enable/d' "$CS/game_init.cfg"
-    setcfg "$CFG" mp_randomspawn 0
+    setrule mp_randomspawn 0
 fi
 # ...and in autoexec.cfg, which runs before the engine starts its Steam session: server.cfg comes too
 # late, so the server came up VAC-secure, validated Steam clients' tickets with Steam and kicked them a
