@@ -186,6 +186,14 @@ setcfg "$AMXX_CFG" csstats_rankbots 0
 
 # Map rotation and server settings
 printf '%s\n' ${MAPS:-} >"$CS/mapcycle.txt"
+# The AMXX map menus (amxmodmenu > Changelevel / Vote for map) list configs/maps.ini, which ships with
+# the stock Valve maps only: this mode's rotation goes first, the stock maps stay after it.
+MAPS_INI=$CS/addons/amxmodx/configs/maps.ini
+{
+    printf '%s\n' ${MAPS:-}
+    grep -v -E '^[[:space:]]*(;|//|$)' "$MAPS_INI" | awk '{print $1}' | grep -vxF -f <(printf '%s\n' ${MAPS:-} x) || true
+} >"$MAPS_INI.new"
+mv "$MAPS_INI.new" "$MAPS_INI"
 CFG=$CS/server.cfg
 setcfg "$CFG" hostname "\"$HOSTNAME\""
 setcfg "$CFG" sv_lan 1
