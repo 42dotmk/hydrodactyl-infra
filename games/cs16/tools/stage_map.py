@@ -3,7 +3,9 @@
 
 Community archives are laid out inconsistently (bsp at the root, under cstrike/maps/, inside a
 named folder, plus screenshots). Keep only known resource types, normalise their paths, and
-report which WADs each .bsp references so missing textures are caught at build time.
+report which WADs each .bsp references so missing textures are caught at build time. Files directly in
+maps/ are lower-cased: the Linux server is case-sensitive and mapcycle/maps.ini name maps in lower case
+(fy_dustworld ships as fy_Dustworld.bsp).
 
 usage: stage_map.py <extracted-dir> <dest-cstrike-dir> [<dir-with-available-wads>...]
 """
@@ -21,11 +23,13 @@ def target_path(rel):
     if low.endswith(".wad"):
         return name
     if low.endswith(".bsp"):
-        return "maps/" + name
+        return "maps/" + low
     lowered = [p.lower() for p in parts]
     for d in RESOURCE_DIRS:
         if d in lowered[:-1]:
-            return "/".join(parts[lowered.index(d):])
+            sub = parts[lowered.index(d):]
+            # a map's own files (maps/<map>.bsp/.res/.txt/.nav) follow the lower-cased .bsp name
+            return "maps/" + low if sub[0].lower() == "maps" and len(sub) == 2 else "/".join(sub)
     return None  # loose readme/txt files outside resource dirs
 
 def bsp_wads(path):
@@ -36,6 +40,22 @@ def bsp_wads(path):
         sys.exit(f"{path}: BSP version {version}, expected 30 (GoldSrc)")
     m = re.search(r'"wad"\s+"([^"]*)"', data[off:off + length].decode("latin-1"))
     return [os.path.basename(w.replace("\\", "/")) for w in (m.group(1).split(";") if m else []) if w]
+
+def external_textures(path):
+    """Names of the textures the .bsp does not embed (they must come from a WAD)."""
+    with open(path, "rb") as f:
+        data = f.read()
+    off, _ = struct.unpack("<ii", data[20:28])  # lump 2: textures
+    count, = struct.unpack("<i", data[off:off + 4])
+    names = []
+    for i in range(count):
+        mip, = struct.unpack("<i", data[off + 4 + 4 * i:off + 8 + 4 * i])
+        if mip >= 0 and struct.unpack("<I", data[off + mip + 24:off + mip + 28])[0] == 0:
+            names.append(data[off + mip:off + mip + 16].split(b"\0")[0].decode("latin-1"))
+    return names
+
+# WADs every Half-Life client has (player spray logos) that a dedicated server does not ship
+CLIENT_WADS = {"pldecal.wad", "tempdecal.wad"}
 
 def main():
     src, dest, wad_dirs = sys.argv[1], sys.argv[2], sys.argv[3:]
@@ -53,7 +73,12 @@ def main():
         sys.exit(f"{src}: no .bsp found")
     available = {f.lower() for d in [dest] + wad_dirs if os.path.isdir(d) for f in os.listdir(d) if f.lower().endswith(".wad")}
     for b in bsps:
-        missing = [w for w in bsp_wads(os.path.join(dest, b)) if w.lower() not in available]
+        path = os.path.join(dest, b)
+        if not external_textures(path):
+            # the "wad" key is just left over from compiling: nothing is loaded from those files
+            print(f"{b}: {len(staged)} files staged, all textures embedded")
+            continue
+        missing = [w for w in bsp_wads(path) if w.lower() not in available | CLIENT_WADS]
         print(f"{b}: {len(staged)} files staged" + (f", MISSING WADS: {missing}" if missing else ", all WADs available"))
         if missing:
             sys.exit(1)
